@@ -1,0 +1,37 @@
+import Policy from "../models/Policy.js";
+import { askGemini, trimText } from "../utils/gemini.js";
+
+// answer a question using only the uploaded policy
+export const askQuestion = async (req, res) => {
+  try {
+    const { policyId, question } = req.body;
+
+    if (!policyId || !question) {
+      return res.status(400).json({ message: "policyId and question are required" });
+    }
+
+    const policy = await Policy.findById(policyId);
+    if (!policy) {
+      return res.status(404).json({ message: "policy not found" });
+    }
+
+    const prompt = `You are an assistant that explains insurance policies in simple english.
+Answer the question using ONLY the policy text below.
+Rules:
+- If the answer is clearly in the text, explain it simply and mention the section or clause if you can see one.
+- If the answer is not in the text, say: "This is not mentioned in the uploaded policy." Do not guess.
+- Never invent coverage, amounts or conditions.
+- Keep the answer short.
+
+POLICY TEXT:
+${trimText(policy.text)}
+
+QUESTION: ${question}`;
+
+    const answer = await askGemini(prompt);
+    res.json({ answer });
+  } catch (error) {
+    console.log("chat error:", error.message);
+    res.status(500).json({ message: "failed to get an answer. try again." });
+  }
+};
