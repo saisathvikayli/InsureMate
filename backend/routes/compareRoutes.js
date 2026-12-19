@@ -1,8 +1,9 @@
 import express from "express";
+import protect from "../middleware/auth.js";
 import { comparePolicies } from "../controllers/compareController.js";
 
 const router = express.Router();
 
-router.post("/", comparePolicies);
+router.post("/", protect, comparePolicies);
 
 export default router;

@@ -2,7 +2,7 @@ import Policy from "../models/Policy.js";
 import extractText from "../utils/extractText.js";
 import { askGemini, trimText } from "../utils/gemini.js";
 
-// upload a pdf, extract text, make summary, save
+// upload a pdf, extract text, make summary, save it for this user
 export const uploadPolicy = async (req, res) => {
   try {
     if (!req.file) {
@@ -44,6 +44,7 @@ ${trimText(text)}`;
     const summary = await askGemini(prompt, true);
 
     const policy = await Policy.create({
+      userId: req.user._id,
       fileName: req.file.originalname,
       text,
       summary,
@@ -61,25 +62,40 @@ ${trimText(text)}`;
   }
 };
 
-// list all uploaded policies (no full text)
+// list only this user's policies (no full text)
 export const getPolicies = async (req, res) => {
   try {
-    const policies = await Policy.find().select("-text").sort({ createdAt: -1 });
+    const policies = await Policy.find({ userId: req.user._id })
+      .select("-text")
+      .sort({ createdAt: -1 });
     res.json(policies);
   } catch (error) {
     res.status(500).json({ message: "failed to get policies" });
   }
 };
 
-// get one policy with its summary
+// get one of this user's policies with its summary
 export const getPolicyById = async (req, res) => {
   try {
-    const policy = await Policy.findById(req.params.id).select("-text");
+    const policy = await Policy.findOne({ _id: req.params.id, userId: req.user._id }).select("-text");
     if (!policy) {
       return res.status(404).json({ message: "policy not found" });
     }
     res.json(policy);
   } catch (error) {
     res.status(500).json({ message: "failed to get policy" });
+  }
+};
+
+// delete one of this user's policies
+export const deletePolicy = async (req, res) => {
+  try {
+    const policy = await Policy.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
+    if (!policy) {
+      return res.status(404).json({ message: "policy not found" });
+    }
+    res.json({ message: "policy deleted" });
+  } catch (error) {
+    res.status(500).json({ message: "failed to delete policy" });
   }
 };

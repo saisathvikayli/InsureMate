@@ -10,7 +10,8 @@ export const askQuestion = async (req, res) => {
       return res.status(400).json({ message: "policyId and question are required" });
     }
 
-    const policy = await Policy.findById(policyId);
+    // only this user's own policy can be used
+    const policy = await Policy.findOne({ _id: policyId, userId: req.user._id });
     if (!policy) {
       return res.status(404).json({ message: "policy not found" });
     }

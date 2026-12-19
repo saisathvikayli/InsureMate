@@ -24,7 +24,7 @@ const toText = (v) => {
 const isValid = (c) =>
   Array.isArray(c.policies) && Array.isArray(c.rows) && c.rows.length > 0;
 
-// compare two or more policies using their saved summaries
+// compare two or more of this user's policies using their saved summaries
 export const comparePolicies = async (req, res) => {
   try {
     const { policyIds } = req.body;
@@ -33,7 +33,11 @@ export const comparePolicies = async (req, res) => {
       return res.status(400).json({ message: "select at least 2 policies to compare" });
     }
 
-    const policies = await Policy.find({ _id: { $in: policyIds } }).select("-text");
+    const policies = await Policy.find({
+      _id: { $in: policyIds },
+      userId: req.user._id,
+    }).select("-text");
+
     if (policies.length < 2) {
       return res.status(404).json({ message: "policies not found" });
     }

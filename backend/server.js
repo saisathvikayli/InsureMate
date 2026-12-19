@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
+import authRoutes from "./routes/authRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
 import policyRoutes from "./routes/policyRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import compareRoutes from "./routes/compareRoutes.js";
@@ -19,6 +21,8 @@ app.get("/", (req, res) => {
   res.send("insuremate api running");
 });
 
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 app.use("/api/policies", policyRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/compare", compareRoutes);
