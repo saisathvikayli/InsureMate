@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity, ArrowUpRight, Bot, Check, FileCheck2, FileText, Files,
+  Activity, ArrowUpRight, Check, FileCheck2, FileText, Files,
   LayoutDashboard, LoaderCircle, LogOut, Menu, MessageCircle, Plus, Scale,
-  Send, Shield, ShieldCheck, Sparkles, Trash2, UploadCloud, X,
+  Shield, ShieldCheck, Sparkles, Trash2, UploadCloud, X,
 } from "lucide-react";
 import api from "./services/api";
 import { useAuth } from "./context/AuthContext";
 import AuthPage from "./pages/AuthPage";
 import ProfilePage from "./pages/ProfilePage";
 import LandingPage from "./pages/LandingPage";
+import ChatPanel from "./components/ChatPanel";
+import LanguageSwitcher from "./components/LanguageSwitcher";
+import { useLanguage } from "./context/LanguageContext";
 
 // reusable class strings
 const btnPrimary =
@@ -17,6 +20,7 @@ const card = "rounded-2xl border border-beige-dark bg-white";
 
 function Dashboard() {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [policies, setPolicies] = useState([]);
   const [selectedPolicy, setSelectedPolicy] = useState(null);
@@ -24,15 +28,11 @@ function Dashboard() {
   const [loadingPolicies, setLoadingPolicies] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState([]);
-  const [chatLoading, setChatLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [comparison, setComparison] = useState(null);
   const [compareLoading, setCompareLoading] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const fileInput = useRef(null);
-  const chatEnd = useRef(null);
 
   const initials = user.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
@@ -52,10 +52,6 @@ function Dashboard() {
     loadPolicies();
   }, []);
 
-  useEffect(() => {
-    chatEnd.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
   const uploadPolicy = async (file) => {
     if (!file) return;
     if (file.type !== "application/pdf") {
@@ -71,7 +67,6 @@ function Dashboard() {
       const response = await api.post("/policies/upload", formData);
       setPolicies((prev) => [response.data, ...prev.filter((p) => p._id !== response.data._id)]);
       setSelectedPolicy(response.data);
-      setMessages([]);
       setActiveTab("policies");
       setSuccess("Your policy has been analysed successfully.");
     } catch (err) {
@@ -88,7 +83,6 @@ function Dashboard() {
     try {
       const response = await api.get(`/policies/${policy._id}`);
       setSelectedPolicy(response.data);
-      setMessages([]);
       setActiveTab("policies");
     } catch (err) {
       setError(err.response?.data?.message || "Could not load this policy.");
@@ -106,37 +100,10 @@ function Dashboard() {
       setComparison(null);
       if (selectedPolicy?._id === policy._id) {
         setSelectedPolicy(null);
-        setMessages([]);
       }
       setSuccess("Policy deleted.");
     } catch (err) {
       setError(err.response?.data?.message || "Could not delete this policy.");
-    }
-  };
-
-  const sendQuestion = async (e) => {
-    e.preventDefault();
-    if (!question.trim() || !selectedPolicy || chatLoading) return;
-    const currentQuestion = question.trim();
-    setQuestion("");
-    setMessages((prev) => [...prev, { role: "user", text: currentQuestion }]);
-    setChatLoading(true);
-    try {
-      const response = await api.post("/chat", {
-        policyId: selectedPolicy._id,
-        question: currentQuestion,
-      });
-      setMessages((prev) => [...prev, { role: "assistant", text: response.data.answer }]);
-    } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          text: err.response?.data?.message || "Sorry, I couldn't process that question. Please try again.",
-        },
-      ]);
-    } finally {
-      setChatLoading(false);
     }
   };
 
@@ -163,11 +130,11 @@ function Dashboard() {
 
   const summary = selectedPolicy?.summary || {};
   const navItems = [
-    { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-    { id: "policies", label: "My policies", icon: Files },
-    { id: "compare", label: "Compare policies", icon: Scale },
+    { id: "dashboard", label: t.overview, icon: LayoutDashboard },
+    { id: "policies", label: t.myPolicies, icon: Files },
+    { id: "compare", label: t.compare, icon: Scale },
   ];
-  const pageLabels = { dashboard: "Overview", policies: "My policies", compare: "Compare policies", profile: "Profile" };
+  const pageLabels = { dashboard: t.overview, policies: t.myPolicies, compare: t.compare, profile: t.profile };
 
   const goTo = (tab) => {
     setActiveTab(tab);
@@ -195,7 +162,7 @@ function Dashboard() {
           </button>
         </div>
 
-        <p className="mb-2 px-3 text-xs font-bold tracking-widest text-muted">WORKSPACE</p>
+        <p className="mb-2 px-3 text-xs font-bold tracking-widest text-muted">{t.workspace.toUpperCase()}</p>
         <nav className="flex flex-col gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -270,13 +237,14 @@ function Dashboard() {
             <Menu size={22} />
           </button>
           <p className="text-sm text-muted">
-            Workspace <span className="mx-1">/</span>
+            {t.workspace} <span className="mx-1">/</span>
             <strong className="text-ink">{pageLabels[activeTab]}</strong>
           </p>
-          <div className="ml-auto flex items-center gap-4">
-            <span className="hidden items-center gap-2 text-xs text-muted sm:flex">
-              <Shield size={15} className="text-primary" /> Used only to analyse your policy
+          <div className="ml-auto flex items-center gap-3 sm:gap-4">
+            <span className="hidden items-center gap-2 text-xs text-muted md:flex">
+              <Shield size={15} className="text-primary" /> {t.usedOnly}
             </span>
+            <LanguageSwitcher />
             <button
               onClick={() => goTo("profile")}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary-dark transition hover:bg-primary hover:text-white"
@@ -424,83 +392,8 @@ function Dashboard() {
                       <DetailList title="Exclusions" items={summary.exclusions} tone="accent" />
                       <DetailList title="Claim conditions" items={summary.claimConditions} tone="primary" />
 
-                      {/* chat */}
-                      <div className="mt-8 overflow-hidden rounded-2xl border border-beige-dark">
-                        <div className="flex items-center gap-3 bg-beige px-4 py-3">
-                          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white">
-                            <Bot size={18} />
-                          </div>
-                          <div>
-                            <h3 className="text-sm font-bold">Ask InsureMate AI</h3>
-                            <span className="text-xs text-muted">Answers grounded in your uploaded policy</span>
-                          </div>
-                        </div>
-
-                        <div className="flex h-80 flex-col gap-3 overflow-y-auto p-4">
-                          {messages.length === 0 && (
-                            <div className="m-auto max-w-sm text-center">
-                              <Sparkles size={22} className="mx-auto text-primary" />
-                              <strong className="mt-2 block">What would you like to know?</strong>
-                              <p className="mt-1 text-xs text-muted">
-                                Ask anything about this policy. I'll explain it in simple language.
-                              </p>
-                              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                                {["What are the exclusions?", "How do I make a claim?", "What happens if I surrender?"].map((q) => (
-                                  <button
-                                    key={q}
-                                    onClick={() => setQuestion(q)}
-                                    className="rounded-full border border-beige-dark px-3 py-1 text-xs transition hover:border-primary hover:bg-primary-light"
-                                  >
-                                    {q}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {messages.map((msg, i) => (
-                            <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                              <div
-                                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 text-sm leading-relaxed ${
-                                  msg.role === "user" ? "bg-primary text-white" : "bg-beige"
-                                }`}
-                              >
-                                {msg.text}
-                              </div>
-                            </div>
-                          ))}
-
-                          {chatLoading && (
-                            <div className="flex gap-1 self-start rounded-2xl bg-beige px-4 py-3">
-                              {[0, 150, 300].map((delay) => (
-                                <span
-                                  key={delay}
-                                  className="h-2 w-2 animate-bounce rounded-full bg-muted"
-                                  style={{ animationDelay: `${delay}ms` }}
-                                />
-                              ))}
-                            </div>
-                          )}
-                          <div ref={chatEnd} />
-                        </div>
-
-                        <form className="flex gap-2 border-t border-beige-dark p-3" onSubmit={sendQuestion}>
-                          <input
-                            value={question}
-                            onChange={(e) => setQuestion(e.target.value)}
-                            placeholder="Ask a question about this policy..."
-                            disabled={chatLoading}
-                            className="flex-1 rounded-xl border border-beige-dark bg-beige-light px-4 py-2 text-sm outline-none focus:border-primary"
-                          />
-                          <button
-                            type="submit"
-                            disabled={!question.trim() || chatLoading}
-                            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white transition hover:bg-primary-dark disabled:opacity-50"
-                          >
-                            <Send size={17} />
-                          </button>
-                        </form>
-                      </div>
+                      {/* chat with voice and language support */}
+                      <ChatPanel key={selectedPolicy._id} policyId={selectedPolicy._id} />
                     </>
                   ) : (
                     <div className="py-16 text-center">
