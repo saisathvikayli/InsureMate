@@ -20,7 +20,8 @@ export const askQuestion = async (req, res) => {
 Answer the question using ONLY the policy text below.
 Rules:
 - If the answer is clearly in the text, explain it simply and mention the section or clause if you can see one.
-- If the answer is not in the text, say: "This is not mentioned in the uploaded policy." Do not guess.
+- If the answer is not in the text, and is irrelevant to the subject of an insurance or financial literacy say: "This is neither mentioned in the uploaded policy nor is a relevant question." Do not guess.
+- If the answer is not in the text,but is relevant to the  subject of an insurance or financial literacy say: "This is not mentioned in the uploaded policy,but... " and proceed to answer the relevant question.
 - Never invent coverage, amounts or conditions.
 - Keep the answer short.
 
