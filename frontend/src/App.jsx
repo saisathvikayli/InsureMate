@@ -8,6 +8,7 @@ import api from "./services/api";
 import { useAuth } from "./context/AuthContext";
 import AuthPage from "./pages/AuthPage";
 import ProfilePage from "./pages/ProfilePage";
+import LandingPage from "./pages/LandingPage";
 
 // reusable class strings
 const btnPrimary =
@@ -788,6 +789,7 @@ function DetailList({ title, items, tone }) {
 // decides what to show: loading screen, login page or the dashboard
 function App() {
   const { user, loading } = useAuth();
+  const [showAuth, setShowAuth] = useState(false);
 
   if (loading) {
     return (
@@ -797,10 +799,15 @@ function App() {
     );
   }
 
-  if (!user) return <AuthPage />;
+  if (user) {
+    return <Dashboard key={user._id} />;
+  }
 
-  // key makes the dashboard reset when a different user logs in
-  return <Dashboard key={user._id} />;
+  if (showAuth) {
+    return <AuthPage onBack={() => setShowAuth(false)} />;
+  }
+
+  return <LandingPage onStart={() => setShowAuth(true)} />;
 }
 
 export default App;
