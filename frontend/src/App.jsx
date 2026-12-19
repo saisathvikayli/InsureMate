@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import axios from "axios";
 import {
   Activity, ArrowUpRight, Bot, Check, FileCheck2, FileText, Files,
-  LayoutDashboard, LoaderCircle, Menu, MessageCircle, Plus, Scale,
-  Send, Shield, ShieldCheck, Sparkles, UploadCloud, User, X,
+  LayoutDashboard, LoaderCircle, LogOut, Menu, MessageCircle, Plus, Scale,
+  Send, Shield, ShieldCheck, Sparkles, Trash2, UploadCloud, X,
 } from "lucide-react";
-
-const API = "http://localhost:5000/api";
+import api from "./services/api";
+import { useAuth } from "./context/AuthContext";
+import AuthPage from "./pages/AuthPage";
+import ProfilePage from "./pages/ProfilePage";
 
 // reusable class strings
 const btnPrimary =
   "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-dark disabled:opacity-50";
 const card = "rounded-2xl border border-beige-dark bg-white";
 
-function App() {
+function Dashboard() {
+  const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [policies, setPolicies] = useState([]);
   const [selectedPolicy, setSelectedPolicy] = useState(null);
@@ -31,15 +33,13 @@ function App() {
   const fileInput = useRef(null);
   const chatEnd = useRef(null);
 
+  const initials = user.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
   const loadPolicies = async () => {
     try {
       setLoadingPolicies(true);
-      const response = await axios.get(`${API}/policies`);
+      const response = await api.get("/policies");
       setPolicies(response.data);
-      if (selectedPolicy) {
-        const updated = response.data.find((p) => p._id === selectedPolicy._id);
-        if (updated) setSelectedPolicy(updated);
-      }
     } catch {
       setError("Unable to connect to the backend. Make sure the server is running.");
     } finally {
@@ -67,7 +67,7 @@ function App() {
     const formData = new FormData();
     formData.append("policy", file);
     try {
-      const response = await axios.post(`${API}/policies/upload`, formData);
+      const response = await api.post("/policies/upload", formData);
       setPolicies((prev) => [response.data, ...prev.filter((p) => p._id !== response.data._id)]);
       setSelectedPolicy(response.data);
       setMessages([]);
@@ -85,12 +85,31 @@ function App() {
     setError("");
     setSuccess("");
     try {
-      const response = await axios.get(`${API}/policies/${policy._id}`);
+      const response = await api.get(`/policies/${policy._id}`);
       setSelectedPolicy(response.data);
       setMessages([]);
       setActiveTab("policies");
     } catch (err) {
       setError(err.response?.data?.message || "Could not load this policy.");
+    }
+  };
+
+  const deletePolicy = async (policy) => {
+    if (!window.confirm("Delete this policy? This cannot be undone.")) return;
+    setError("");
+    setSuccess("");
+    try {
+      await api.delete(`/policies/${policy._id}`);
+      setPolicies((prev) => prev.filter((p) => p._id !== policy._id));
+      setSelectedIds((prev) => prev.filter((id) => id !== policy._id));
+      setComparison(null);
+      if (selectedPolicy?._id === policy._id) {
+        setSelectedPolicy(null);
+        setMessages([]);
+      }
+      setSuccess("Policy deleted.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not delete this policy.");
     }
   };
 
@@ -102,7 +121,7 @@ function App() {
     setMessages((prev) => [...prev, { role: "user", text: currentQuestion }]);
     setChatLoading(true);
     try {
-      const response = await axios.post(`${API}/chat`, {
+      const response = await api.post("/chat", {
         policyId: selectedPolicy._id,
         question: currentQuestion,
       });
@@ -132,7 +151,7 @@ function App() {
     setCompareLoading(true);
     setError("");
     try {
-      const response = await axios.post(`${API}/compare`, { policyIds: selectedIds });
+      const response = await api.post("/compare", { policyIds: selectedIds });
       setComparison(response.data);
     } catch (err) {
       setError(err.response?.data?.message || "Comparison failed. Please try again.");
@@ -213,18 +232,29 @@ function App() {
               Explore policies <ArrowUpRight size={14} />
             </button>
           </div>
-          <button
-            onClick={() => goTo("profile")}
-            className="flex items-center gap-3 rounded-xl p-2 text-left transition hover:bg-beige"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-light text-sm font-bold text-primary-dark">
-              IM
-            </span>
-            <span className="text-sm">
-              <strong className="block">My workspace</strong>
-              <span className="text-xs text-muted">Personal account</span>
-            </span>
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => goTo("profile")}
+              className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left transition hover:bg-beige ${
+                activeTab === "profile" ? "bg-primary-light" : ""
+              }`}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
+                {initials}
+              </span>
+              <span className="min-w-0 text-sm">
+                <strong className="block truncate">{user.name}</strong>
+                <span className="text-xs text-muted">{user.isGuest ? "Guest session" : "Member"}</span>
+              </span>
+            </button>
+            <button
+              onClick={logout}
+              title="Log out"
+              className="rounded-xl p-2 text-muted transition hover:bg-accent-light hover:text-accent"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -250,7 +280,7 @@ function App() {
               onClick={() => goTo("profile")}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary-dark transition hover:bg-primary hover:text-white"
             >
-              IM
+              {initials}
             </button>
           </div>
         </header>
@@ -360,13 +390,19 @@ function App() {
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
                           <FileText size={22} />
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <span className="inline-flex items-center gap-1 rounded-full bg-primary-light px-2 py-0.5 text-xs font-bold text-primary-dark">
                             <Check size={12} /> Analysed
                           </span>
                           <h2 className="mt-1 text-xl font-bold">{summary.policyName || selectedPolicy.fileName}</h2>
                           <p className="text-sm text-muted">{summary.insurer || selectedPolicy.fileName}</p>
                         </div>
+                        <button
+                          onClick={() => deletePolicy(selectedPolicy)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-accent px-3 py-2 text-xs font-semibold text-accent transition hover:bg-accent hover:text-white"
+                        >
+                          <Trash2 size={14} /> Delete
+                        </button>
                       </div>
 
                       <hr className="my-5 border-beige-dark" />
@@ -607,19 +643,8 @@ function App() {
             </>
           )}
 
-          {/* profile placeholder, real profile comes with login */}
-          {activeTab === "profile" && (
-            <section className={`${card} mx-auto max-w-lg p-8 text-center`}>
-              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary-light text-primary">
-                <User size={36} />
-              </div>
-              <h1 className="mt-4 text-2xl font-extrabold">My workspace</h1>
-              <p className="mt-2 text-sm text-muted">
-                Profile, login and per-user policy libraries are coming in the next step.
-              </p>
-              <p className="mt-4 text-sm font-semibold">{policies.length} policies uploaded</p>
-            </section>
-          )}
+          {/* profile */}
+          {activeTab === "profile" && <ProfilePage policyCount={policies.length} />}
 
           <p className="mt-12 text-center text-xs text-muted">
             InsureMate is an informational tool, not professional insurance advice. Answers come only from your
@@ -758,6 +783,24 @@ function DetailList({ title, items, tone }) {
       )}
     </div>
   );
+}
+
+// decides what to show: loading screen, login page or the dashboard
+function App() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-beige-light">
+        <LoaderCircle size={36} className="animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) return <AuthPage />;
+
+  // key makes the dashboard reset when a different user logs in
+  return <Dashboard key={user._id} />;
 }
 
 export default App;
