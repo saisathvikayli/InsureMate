@@ -1,19 +1,25 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
 
-:root {
-  font-family: 'DM Sans', sans-serif;
-  color: #202438;
-  background: #f7f8fc;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-optical-sizing: auto;
-  font-weight: 400;
+/* project colour palette: primary green, beige secondary, red accent */
+@theme {
+  --color-primary: #21A852;
+  --color-primary-dark: #1a8a43;
+  --color-primary-light: #e6f5eb;
+  --color-beige: #f5efe0;
+  --color-beige-light: #fbf8f1;
+  --color-beige-dark: #e7dcc0;
+  --color-accent: #E62F2F;
+  --color-accent-light: #fdecec;
+  --color-ink: #1e2b22;
+  --color-muted: #6b6f63;
 }
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
-button, input { font: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: .55; }
-a { color: inherit; text-decoration: none; }
+
+/* tailwind v4 removes the pointer cursor from buttons, so add it back */
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
